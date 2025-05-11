@@ -21,7 +21,7 @@ package {
 }
 
 cc_binary {
-    name: "android.hardware.automotive.evs@1.1-sample",
+    name: "android.hardware.automotive.evs@1.0-camera",
 
     defaults: [
         "evs-defaults", "evs-defaults-flags",
@@ -33,8 +33,6 @@ cc_binary {
         "service.cpp",
         "EvsEnumerator.cpp",
         "EvsV4lCamera.cpp",
-        "EvsGlDisplay.cpp",
-        "GlWrapper.cpp",
         "VideoCapture.cpp",
         "bufferCopy.cpp",
         "ConfigManager.cpp",
@@ -42,15 +40,9 @@ cc_binary {
     ],
 
     shared_libs: [
-        "android.frameworks.automotive.display@1.0",
         "android.hardware.automotive.evs@1.0",
-        "android.hardware.automotive.evs@1.1",
         "android.hardware.camera.device@3.2",
-        "android.hardware.graphics.bufferqueue@1.0",
-        "android.hardware.graphics.bufferqueue@2.0",
         "android.hidl.token@1.0-utils",
-        "libEGL",
-        "libGLESv2",
         "libbase",
         "libbinder",
         "libbufferqueueconverter",
@@ -66,9 +58,9 @@ cc_binary {
         "libnativewindow",
     ],
 
-    init_rc: ["android.hardware.automotive.evs@1.1-sample.rc"],
+    init_rc: ["android.hardware.automotive.evs@1.0-camera.rc"],
 
-    cflags: ["-DLOG_TAG=\"EvsSampleDriver\""] + [
+    cflags: ["-DLOG_TAG=\"EvsCameraService\""] + [
         "-DGL_GLEXT_PROTOTYPES",
         "-DEGL_EGLEXT_PROTOTYPES",
     ] + [
@@ -96,7 +88,7 @@ cc_binary {
     },
 
     vintf_fragments: [
-        "manifest_android.hardware.automotive.evs@1.1.xml",
+        "manifest_android.hardware.automotive.evs@1.0.xml",
     ],
 }
 
@@ -109,7 +101,6 @@ cc_library{
     ],
     shared_libs : [
         "android.hardware.automotive.evs@1.0",
-        "android.hardware.automotive.evs@1.1",
         "android.hardware.camera.device@3.2",
         "libbase",
         "libcamera_metadata",

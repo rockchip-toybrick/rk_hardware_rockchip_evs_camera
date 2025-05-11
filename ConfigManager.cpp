@@ -174,23 +174,10 @@ ConfigManager::readCameraCapabilities(const XMLElement * const aCapElem,
     if (curElem != nullptr) {
         const XMLElement *ctrlElem = curElem->FirstChildElement("control");
         while (ctrlElem != nullptr) {
-            const char *nameAttr = ctrlElem->FindAttribute("name")->Value();;
-            const int32_t minVal = stoi(ctrlElem->FindAttribute("min")->Value());
-            const int32_t maxVal = stoi(ctrlElem->FindAttribute("max")->Value());
-
             int32_t stepVal = 1;
             const XMLAttribute *stepAttr = ctrlElem->FindAttribute("step");
             if (stepAttr != nullptr) {
                 stepVal = stoi(stepAttr->Value());
-            }
-
-            CameraParam aParam;
-            if (ConfigManagerUtil::convertToEvsCameraParam(nameAttr,
-                                                           aParam)) {
-                aCamera->controls.emplace(
-                    aParam,
-                    make_tuple(minVal, maxVal, stepVal)
-                );
             }
 
             ctrlElem = ctrlElem->NextSiblingElement("control");
@@ -589,22 +576,6 @@ bool ConfigManager::readConfigDataFromBinary() {
             return false;
         }
 
-        /* controls */
-        typedef struct {
-            CameraParam cid;
-            int32_t min;
-            int32_t max;
-            int32_t step;
-        } CameraCtrl;
-        sz = *(reinterpret_cast<size_t *>(p)); p += sizeof(size_t);
-        CameraCtrl *ptr = reinterpret_cast<CameraCtrl *>(p);
-        for (auto idx = 0; idx < sz; ++idx) {
-            CameraCtrl temp = *ptr++;
-            aCamera->controls.emplace(temp.cid,
-                                      make_tuple(temp.min, temp.max, temp.step));
-        }
-        p = reinterpret_cast<char *>(ptr);
-
         /* stream configurations */
         sz = *(reinterpret_cast<size_t *>(p)); p += sizeof(size_t);
         int32_t *i32_ptr = reinterpret_cast<int32_t *>(p);
@@ -707,22 +678,6 @@ bool ConfigManager::readConfigDataFromBinary() {
             mCameraInfo.clear();
             return false;
         }
-
-        /* controls */
-        typedef struct {
-            CameraParam cid;
-            int32_t min;
-            int32_t max;
-            int32_t step;
-        } CameraCtrl;
-        sz = *(reinterpret_cast<size_t *>(p)); p += sizeof(size_t);
-        CameraCtrl *ptr = reinterpret_cast<CameraCtrl *>(p);
-        for (auto idx = 0; idx < sz; ++idx) {
-            CameraCtrl temp = *ptr++;
-            aCamera->controls.emplace(temp.cid,
-                                      make_tuple(temp.min, temp.max, temp.step));
-        }
-        p = reinterpret_cast<char *>(ptr);
 
         /* stream configurations */
         sz = *(reinterpret_cast<size_t *>(p)); p += sizeof(size_t);
@@ -840,20 +795,6 @@ bool ConfigManager::writeConfigDataToBinary() {
         outFile.write(reinterpret_cast<const char *>(&camId),
                       sizeof(string));
 
-        /* controls */
-        sz = camInfo->controls.size();
-        outFile.write(reinterpret_cast<const char *>(&sz),
-                      sizeof(size_t));
-        for (auto&& [ctrl, range] : camInfo->controls) {
-            outFile.write(reinterpret_cast<const char *>(&ctrl),
-                          sizeof(CameraParam));
-            outFile.write(reinterpret_cast<const char *>(&get<0>(range)),
-                          sizeof(int32_t));
-            outFile.write(reinterpret_cast<const char *>(&get<1>(range)),
-                          sizeof(int32_t));
-            outFile.write(reinterpret_cast<const char *>(&get<2>(range)),
-                          sizeof(int32_t));
-        }
 
         /* stream configurations */
         sz = camInfo->streamConfigurations.size();
@@ -942,20 +883,6 @@ bool ConfigManager::writeConfigDataToBinary() {
         outFile.write(reinterpret_cast<const char *>(&camId),
                       sizeof(string));
 
-        /* controls */
-        sz = camInfo->controls.size();
-        outFile.write(reinterpret_cast<const char *>(&sz),
-                      sizeof(size_t));
-        for (auto& [ctrl, range] : camInfo->controls) {
-            outFile.write(reinterpret_cast<const char *>(&ctrl),
-                          sizeof(CameraParam));
-            outFile.write(reinterpret_cast<const char *>(&get<0>(range)),
-                          sizeof(int32_t));
-            outFile.write(reinterpret_cast<const char *>(&get<1>(range)),
-                          sizeof(int32_t));
-            outFile.write(reinterpret_cast<const char *>(&get<2>(range)),
-                          sizeof(int32_t));
-        }
 
         /* stream configurations */
         sz = camInfo->streamConfigurations.size();

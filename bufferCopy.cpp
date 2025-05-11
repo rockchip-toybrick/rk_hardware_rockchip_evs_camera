@@ -31,7 +31,7 @@ namespace android {
 namespace hardware {
 namespace automotive {
 namespace evs {
-namespace V1_1 {
+namespace V1_0 {
 namespace implementation {
 
 
@@ -53,12 +53,10 @@ void fillNV21FromNV21(
     // an even multiple of 16 bytes for both the Y and UV arrays.
 
     // Target  and source image layout properties (They match since the formats match!)
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
-    const unsigned strideLum = align<16>(pDesc->width);
-    const unsigned sizeY = strideLum * pDesc->height;
+    const unsigned strideLum = align<16>(tgtBuff.width);
+    const unsigned sizeY = strideLum * tgtBuff.height;
     const unsigned strideColor = strideLum;   // 1/2 the samples, but two interleaved channels
-    const unsigned sizeColor = strideColor * pDesc->height/2;
+    const unsigned sizeColor = strideColor * tgtBuff.height/2;
     const unsigned totalBytes = sizeY + sizeColor;
 
     // Simply copy the data byte for byte
@@ -85,10 +83,8 @@ void fillNV21FromYUYV(
     };
 
     // Target image layout properties
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
-    const unsigned strideLum = align<16>(pDesc->width);
-    const unsigned sizeY = strideLum * pDesc->height;
+    const unsigned strideLum = align<16>(tgtBuff.width);
+    const unsigned sizeY = strideLum * tgtBuff.height;
     const unsigned strideColor = strideLum;   // 1/2 the samples, but two interleaved channels
 
     // Source image layout properties
@@ -98,14 +94,14 @@ void fillNV21FromYUYV(
     uint32_t* botSrcRow =  srcDataYUYV + srcRowPixels;
 
     // We're going to work on one 2x2 cell in the output image at at time
-    for (unsigned cellRow = 0; cellRow < pDesc->height/2; cellRow++) {
+    for (unsigned cellRow = 0; cellRow < tgtBuff.height/2; cellRow++) {
 
         // Set up the output pointers
         uint8_t* yTopRow = tgt + (cellRow*2) * strideLum;
         uint8_t* yBotRow = yTopRow + strideLum;
         uint8_t* uvRow   = (tgt + sizeY) + cellRow * strideColor;
 
-        for (unsigned cellCol = 0; cellCol < pDesc->width/2; cellCol++) {
+        for (unsigned cellCol = 0; cellCol < tgtBuff.width/2; cellCol++) {
             // Collect the values from the YUYV interleaved data
             const YUYVpixel* pTopMacroPixel = (YUYVpixel*)&topSrcRow[cellCol];
             const YUYVpixel* pBotMacroPixel = (YUYVpixel*)&botSrcRow[cellCol];
@@ -132,18 +128,16 @@ void fillNV21FromYUYV(
 
 void fillRGBAFromYUYV(
         const BufferDesc& tgtBuff, uint8_t* tgt, void* imgData, void* buf, unsigned imgStride) {
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
     // Converts YUY2ToARGB (little endian).  Please note that libyuv uses the
     // little endian while we're using the big endian in RGB format names.
     const auto srcStrideInBytes = imgStride * kYuv422BytesPerPixel;
-    const auto dstStrideInBytes = pDesc->stride * kRgbaBytesPerPixel;
+    const auto dstStrideInBytes = tgtBuff.stride * kRgbaBytesPerPixel;
     auto result = libyuv::YUY2ToARGB((const uint8_t*)imgData,
                                      srcStrideInBytes,      // input stride in bytes
                                      (uint8_t*)buf,
                                      dstStrideInBytes,      // output stride in bytes
-                                     pDesc->width,
-                                     pDesc->height);
+                                     tgtBuff.width,
+                                     tgtBuff.height);
     if (result) {
         LOG(ERROR) << "Failed to convert YUYV to BGRA.";
         return;
@@ -151,7 +145,7 @@ void fillRGBAFromYUYV(
 
     // Swaps R and B pixels to convert BGRA to RGBA
     result = libyuv::ABGRToARGB((uint8_t*)buf, dstStrideInBytes, tgt, dstStrideInBytes,
-                                pDesc->width, pDesc->height);
+                                tgtBuff.width, tgtBuff.height);
     if (result) {
         LOG(ERROR) << "Failed to convert BGRA to RGBA.";
     }
@@ -160,18 +154,16 @@ void fillRGBAFromYUYV(
 
 void fillRGBAFromUYVY(
         const BufferDesc& tgtBuff, uint8_t* tgt, void* imgData, void* buf, unsigned imgStride) {
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
     // Converts UYVYToARGB (little endian).  Please note that libyuv uses the
     // little endian while we're using the big endian in RGB format names.
     const auto srcStrideInBytes = imgStride * kYuv422BytesPerPixel;
-    const auto dstStrideInBytes = pDesc->stride * kRgbaBytesPerPixel;
+    const auto dstStrideInBytes = tgtBuff.stride * kRgbaBytesPerPixel;
     auto result = libyuv::UYVYToARGB(static_cast<const uint8_t*>(imgData),
                                      srcStrideInBytes,      // input stride in bytes
                                      static_cast<uint8_t*>(buf),
                                      dstStrideInBytes,      // output stride in bytes
-                                     pDesc->width,
-                                     pDesc->height);
+                                     tgtBuff.width,
+                                     tgtBuff.height);
     if (result) {
         LOG(ERROR) << "Failed to convert UYVY to BGRA.";
         return;
@@ -179,7 +171,7 @@ void fillRGBAFromUYVY(
 
     // Swaps R and B pixels to convert BGRA to RGBA
     result = libyuv::ABGRToARGB(static_cast<uint8_t*>(buf), dstStrideInBytes, tgt,
-                                dstStrideInBytes, pDesc->width, pDesc->height);
+                                dstStrideInBytes, tgtBuff.width, tgtBuff.height);
     if (result) {
         LOG(WARNING) << "Failed to convert BGRA to RGBA.";
     }
@@ -188,13 +180,11 @@ void fillRGBAFromUYVY(
 
 void fillYUYVFromYUYV(
         const BufferDesc& tgtBuff, uint8_t* tgt, void* imgData, void *, unsigned imgStride) {
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
-    const auto height = pDesc->height;
+    const auto height = tgtBuff.height;
     uint8_t* src = (uint8_t*)imgData;
     uint8_t* dst = (uint8_t*)tgt;
     const auto srcStrideBytes = imgStride * kYuv422BytesPerPixel;
-    const auto dstStrideBytes = pDesc->stride * kYuv422BytesPerPixel;
+    const auto dstStrideBytes = tgtBuff.stride * kYuv422BytesPerPixel;
 
     for (unsigned r=0; r<height; r++) {
         // Copy a pixel row at a time (2 bytes per pixel, averaged over a YUYV macro pixel)
@@ -205,14 +195,12 @@ void fillYUYVFromYUYV(
 
 void fillYUYVFromUYVY(
         const BufferDesc& tgtBuff, uint8_t* tgt, void* imgData, void *, unsigned imgStride) {
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
-    unsigned width = pDesc->width;
-    unsigned height = pDesc->height;
+    unsigned width = tgtBuff.width;
+    unsigned height = tgtBuff.height;
     uint32_t* src = (uint32_t*)imgData;
     uint32_t* dst = (uint32_t*)tgt;
     unsigned srcStridePixels = imgStride;
-    unsigned dstStridePixels = pDesc->stride;
+    unsigned dstStridePixels = tgtBuff.stride;
 
     const int srcRowPadding32 = srcStridePixels/2 - width/2;  // 2 bytes per pixel, 4 bytes per word
     const int dstRowPadding32 = dstStridePixels/2 - width/2;  // 2 bytes per pixel, 4 bytes per word
@@ -242,13 +230,11 @@ void fillYUYVFromUYVY(
 
 void fillRGBAFromRGBA(
         const BufferDesc& tgtBuff, uint8_t* tgt, void* imgData, void *, unsigned imgStride) {
-    const AHardwareBuffer_Desc* pDesc =
-        reinterpret_cast<const AHardwareBuffer_Desc*>(&tgtBuff.buffer.description);
-    const auto height = pDesc->height;
+    const auto height = tgtBuff.height;
     uint8_t* src = (uint8_t*)imgData;
     uint8_t* dst = (uint8_t*)tgt;
     const auto srcStrideBytes = imgStride * kRgbaBytesPerPixel;
-    const auto dstStrideBytes = pDesc->stride * kRgbaBytesPerPixel;
+    const auto dstStrideBytes = tgtBuff.stride * kRgbaBytesPerPixel;
 
     for (unsigned r=0; r<height; r++) {
         // Copy a pixel row at a time (4 bytes per pixel)

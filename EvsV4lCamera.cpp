@@ -47,21 +47,19 @@ namespace android {
 namespace hardware {
 namespace automotive {
 namespace evs {
-namespace V1_1 {
+namespace V1_0 {
 namespace implementation {
 
 EvsV4lCamera::EvsV4lCamera(const char *deviceName,
                            unique_ptr<ConfigManager::CameraInfo> &camInfo) :
         mFramesAllowed(0),
-        mFramesInUse(0),
-        mCameraInfo(camInfo) {
+        mFramesInUse(0) {
     LOG(DEBUG) << "EvsV4lCamera instantiated";
-
-    mDescription.v1.cameraId = deviceName;
-    if (camInfo != nullptr) {
-        mDescription.metadata.setToExternal((uint8_t *)camInfo->characteristics,
-                                            get_camera_metadata_size(camInfo->characteristics));
+    if (camInfo) {
+        LOG(DEBUG) << "CameraInfo is useless";
     }
+
+    mDescription.cameraId = deviceName;
 
     // Default output buffer format.
     mFormat = HAL_PIXEL_FORMAT_RGBA_8888;
@@ -119,7 +117,7 @@ Return<void> EvsV4lCamera::getCameraInfo(getCameraInfo_cb _hidl_cb) {
     LOG(DEBUG) << __FUNCTION__;
 
     // Send back our self description
-    _hidl_cb(mDescription.v1);
+    _hidl_cb(mDescription);
     return Void();
 }
 
@@ -215,7 +213,6 @@ Return<EvsResult> EvsV4lCamera::startVideoStream(const sp<IEvsCameraStream_1_0>&
 
     // Record the user's callback for use when we have a frame ready
     mStream = stream;
-    mStream_1_1 = IEvsCameraStream_1_1::castFrom(mStream).withDefault(nullptr);
 
     // Set up the video stream with a callback to our member function forwardFrame()
     if (!mVideo.startStream([this](VideoCapture*, imageBuffer* tgt, void* data, int index) {
@@ -224,7 +221,7 @@ Return<EvsResult> EvsV4lCamera::startVideoStream(const sp<IEvsCameraStream_1_0>&
     ) {
         // No need to hold onto this if we failed to start
         mStream = nullptr;
-        mStream_1_1 = nullptr;
+
         LOG(ERROR) << "Underlying camera start stream failed";
         return EvsResult::UNDERLYING_SERVICE_ERROR;
     }
@@ -247,21 +244,7 @@ Return<void> EvsV4lCamera::stopVideoStream()  {
     // Tell the capture device to stop (and block until it does)
     mVideo.stopStream();
 
-    if (mStream_1_1 != nullptr) {
-        // V1.1 client is waiting on STREAM_STOPPED event.
-        std::unique_lock <std::mutex> lock(mVideo.mAccessLock);
-
-        EvsEventDesc event;
-        event.aType = EvsEventType::STREAM_STOPPED;
-        auto result = mStream_1_1->notify(event);
-        if (!result.isOk()) {
-            LOG(ERROR) << "Error delivering end of stream event";
-        }
-
-        // Drop our reference to the client's stream receiver
-        mStream_1_1 = nullptr;
-        mStream     = nullptr;
-    } else if (mStream != nullptr) {
+    if (mStream != nullptr) {
         std::unique_lock <std::mutex> lock(mVideo.mAccessLock);
 
         // Send one last NULL frame to signal the actual end of stream
@@ -301,247 +284,6 @@ Return<EvsResult> EvsV4lCamera::setExtendedInfo(uint32_t /*opaqueIdentifier*/,
     return EvsResult::INVALID_ARG;
 }
 
-
-// Methods from ::android::hardware::automotive::evs::V1_1::IEvsCamera follow.
-Return<void> EvsV4lCamera::getCameraInfo_1_1(getCameraInfo_1_1_cb _hidl_cb) {
-    LOG(DEBUG) << __FUNCTION__;
-
-    // Send back our self description
-    _hidl_cb(mDescription);
-    return Void();
-}
-
-
-Return<void> EvsV4lCamera::getPhysicalCameraInfo(const hidl_string& id,
-                                                 getPhysicalCameraInfo_cb _hidl_cb) {
-    LOG(DEBUG) << __FUNCTION__;
-
-    // This method works exactly same as getCameraInfo_1_1() in EVS HW module.
-    (void)id;
-    _hidl_cb(mDescription);
-    return Void();
-}
-
-
-Return<EvsResult> EvsV4lCamera::doneWithFrame_1_1(const hidl_vec<BufferDesc_1_1>& buffers)  {
-    //LOG(DEBUG) << __FUNCTION__;
-
-    for (auto&& buffer : buffers) {
-        doneWithFrame_impl(buffer.bufferId, buffer.buffer.nativeHandle);
-    }
-
-    return EvsResult::OK;
-}
-
-
-Return<EvsResult> EvsV4lCamera::pauseVideoStream() {
-    return EvsResult::UNDERLYING_SERVICE_ERROR;
-}
-
-
-Return<EvsResult> EvsV4lCamera::resumeVideoStream() {
-    return EvsResult::UNDERLYING_SERVICE_ERROR;
-}
-
-
-Return<EvsResult> EvsV4lCamera::setMaster() {
-    /* Because EVS HW module reference implementation expects a single client at
-     * a time, this returns a success code always.
-     */
-    return EvsResult::OK;
-}
-
-
-Return<EvsResult> EvsV4lCamera::forceMaster(const sp<IEvsDisplay_1_0>&) {
-    /* Because EVS HW module reference implementation expects a single client at
-     * a time, this returns a success code always.
-     */
-    return EvsResult::OK;
-}
-
-
-Return<EvsResult> EvsV4lCamera::unsetMaster() {
-    /* Because EVS HW module reference implementation expects a single client at
-     * a time, there is no chance that this is called by the secondary client and
-     * therefore returns a success code always.
-     */
-    return EvsResult::OK;
-}
-
-
-Return<void> EvsV4lCamera::getParameterList(getParameterList_cb _hidl_cb) {
-    hidl_vec<CameraParam> hidlCtrls;
-    if (mCameraInfo != nullptr) {
-        hidlCtrls.resize(mCameraInfo->controls.size());
-        unsigned idx = 0;
-        for (auto& [cid, range]: mCameraInfo->controls) {
-            hidlCtrls[idx++] = cid;
-        }
-    }
-
-    _hidl_cb(hidlCtrls);
-    return Void();
-}
-
-
-Return<void> EvsV4lCamera::getIntParameterRange(CameraParam id,
-                                                getIntParameterRange_cb _hidl_cb) {
-    if (mCameraInfo != nullptr) {
-        auto range = mCameraInfo->controls[id];
-        _hidl_cb(get<0>(range), get<1>(range), get<2>(range));
-    } else {
-        _hidl_cb(0, 0, 0);
-    }
-
-    return Void();
-}
-
-
-Return<void> EvsV4lCamera::setIntParameter(CameraParam id, int32_t value,
-                                           setIntParameter_cb _hidl_cb) {
-    uint32_t v4l2cid = V4L2_CID_BASE;
-    hidl_vec<int32_t> values;
-    values.resize(1);
-    if (!convertToV4l2CID(id, v4l2cid)) {
-        _hidl_cb(EvsResult::INVALID_ARG, values);
-    } else {
-        EvsResult result = EvsResult::OK;
-        v4l2_control control = {v4l2cid, value};
-        if (mVideo.setParameter(control) < 0 ||
-            mVideo.getParameter(control) < 0) {
-            result = EvsResult::UNDERLYING_SERVICE_ERROR;
-        }
-
-        values[0] = control.value;
-        _hidl_cb(result, values);
-    }
-
-    return Void();
-}
-
-
-Return<void> EvsV4lCamera::getIntParameter(CameraParam id,
-                                           getIntParameter_cb _hidl_cb) {
-    uint32_t v4l2cid = V4L2_CID_BASE;
-    hidl_vec<int32_t> values;
-    values.resize(1);
-    if (!convertToV4l2CID(id, v4l2cid)) {
-        _hidl_cb(EvsResult::INVALID_ARG, values);
-    } else {
-        EvsResult result = EvsResult::OK;
-        v4l2_control control = {v4l2cid, 0};
-        if (mVideo.getParameter(control) < 0) {
-            result = EvsResult::INVALID_ARG;
-        }
-
-        // Report a result
-        values[0] = control.value;
-        _hidl_cb(result, values);
-    }
-
-    return Void();
-}
-
-
-Return<EvsResult> EvsV4lCamera::setExtendedInfo_1_1(uint32_t opaqueIdentifier,
-                                                    const hidl_vec<uint8_t>& opaqueValue) {
-    mExtInfo.insert_or_assign(opaqueIdentifier, opaqueValue);
-    return EvsResult::OK;
-}
-
-
-Return<void> EvsV4lCamera::getExtendedInfo_1_1(uint32_t opaqueIdentifier,
-                                               getExtendedInfo_1_1_cb _hidl_cb) {
-    const auto it = mExtInfo.find(opaqueIdentifier);
-    hidl_vec<uint8_t> value;
-    auto status = EvsResult::OK;
-    if (it == mExtInfo.end()) {
-        status = EvsResult::INVALID_ARG;
-    } else {
-        value = mExtInfo[opaqueIdentifier];
-    }
-
-    _hidl_cb(status, value);
-    return Void();
-}
-
-
-Return<void>
-EvsV4lCamera::importExternalBuffers(const hidl_vec<BufferDesc_1_1>& buffers,
-                                    importExternalBuffers_cb _hidl_cb) {
-    LOG(DEBUG) << __FUNCTION__;
-
-    // If we've been displaced by another owner of the camera, then we can't do anything else
-    if (!mVideo.isOpen()) {
-        LOG(WARNING) << "Ignoring a request add external buffers "
-                     << "when camera has been lost.";
-        _hidl_cb(EvsResult::UNDERLYING_SERVICE_ERROR, mFramesAllowed);
-        return {};
-    }
-
-    auto numBuffersToAdd = buffers.size();
-    if (numBuffersToAdd < 1) {
-        LOG(DEBUG) << "No buffers to add.";
-        _hidl_cb(EvsResult::OK, mFramesAllowed);
-        return {};
-    }
-
-    {
-        std::scoped_lock<std::mutex> lock(mVideo.mAccessLock);
-
-        if (numBuffersToAdd > (MAX_BUFFERS_IN_FLIGHT - mFramesAllowed)) {
-            numBuffersToAdd -= (MAX_BUFFERS_IN_FLIGHT - mFramesAllowed);
-            LOG(WARNING) << "Exceed the limit on number of buffers.  "
-                         << numBuffersToAdd << " buffers will be added only.";
-        }
-
-        GraphicBufferMapper& mapper = GraphicBufferMapper::get();
-        const auto before = mFramesAllowed;
-        for (auto i = 0; i < numBuffersToAdd; ++i) {
-            // TODO: reject if external buffer is configured differently.
-            auto& b = buffers[i];
-            const AHardwareBuffer_Desc* pDesc =
-                reinterpret_cast<const AHardwareBuffer_Desc *>(&b.buffer.description);
-
-            // Import a buffer to add
-            buffer_handle_t memHandle = nullptr;
-            status_t result = mapper.importBuffer(b.buffer.nativeHandle,
-                                                  pDesc->width,
-                                                  pDesc->height,
-                                                  1,
-                                                  pDesc->format,
-                                                  pDesc->usage,
-                                                  pDesc->stride,
-                                                  &memHandle);
-            if (result != android::NO_ERROR || !memHandle) {
-                LOG(WARNING) << "Failed to import a buffer " << b.bufferId;
-                continue;
-            }
-
-            auto stored = false;
-            for (auto&& rec : mVideo.mBuffers) {
-                if (rec.handle == nullptr) {
-                    // Use this existing entry
-                    rec.handle = memHandle;
-                    rec.inUse = false;
-
-                    stored = true;
-                    break;
-                }
-            }
-
-            if (!stored) {
-                // Add a BufferRecord wrapping this handle to our set of available buffers
-                mVideo.mBuffers.emplace_back(memHandle);
-            }
-
-            ++mFramesAllowed;
-        }
-
-        _hidl_cb(EvsResult::OK, mFramesAllowed - before);
-        return {};
-    }
-}
 
 
 EvsResult EvsV4lCamera::doneWithFrame_impl(const uint32_t bufferId,
@@ -760,7 +502,7 @@ void EvsV4lCamera::forwardFrame(imageBuffer* pV4lBuff, void* pData, int index) {
 
     if (mDumpFrame) {
         // Construct a target filename with the device identifier
-        std::string filename = std::string(mDescription.v1.cameraId);
+        std::string filename = std::string(mDescription.cameraId);
         std::replace(filename.begin(), filename.end(), '/', '_');
         filename = mDumpPath + filename + "_" + std::to_string(mFrameCounter) + ".bin";
         android::base::unique_fd fd(open(filename.c_str(),
@@ -788,23 +530,19 @@ void EvsV4lCamera::forwardFrame(imageBuffer* pV4lBuff, void* pData, int index) {
         mVideo.markFrameConsumed(index);
     } else {
         // Assemble the buffer description we'll transmit below
-        BufferDesc_1_1 bufDesc_1_1 = {};
-        AHardwareBuffer_Desc* pDesc =
-            reinterpret_cast<AHardwareBuffer_Desc *>(&bufDesc_1_1.buffer.description);
-        pDesc->width  = mVideo.getWidth();
-        pDesc->height = mVideo.getHeight();
-        pDesc->layers = 1;
-        pDesc->format = mFormat;
-        pDesc->usage  = mUsage;
-        pDesc->stride = mStride;
-        bufDesc_1_1.buffer.nativeHandle = mVideo.mBuffers[idx].handle;
-        bufDesc_1_1.bufferId = idx;
-        bufDesc_1_1.deviceId = mDescription.v1.cameraId;
-        // timestamp in microseconds.
-        bufDesc_1_1.timestamp =
-            pV4lBuff->timestamp.tv_sec * 1e+6 + pV4lBuff->timestamp.tv_usec;
+        BufferDesc_1_0 bufDesc_1_0 = {
+            .width = mVideo.getWidth(),
+            .height = mVideo.getHeight(),
+            .stride = mStride,
+            .pixelSize = kBytesPerPixelRGBA,
+            .format = static_cast<uint32_t>(mFormat),
+            .usage = static_cast<uint32_t>(mUsage),
+            .bufferId = static_cast<uint32_t>(idx),
+            .memHandle = mVideo.mBuffers[idx].handle
+        };
 
-        const auto sizeInRGBA = pDesc->width * pDesc->height * kBytesPerPixelRGBA;
+
+        const auto sizeInRGBA = bufDesc_1_0.width * bufDesc_1_0.height * kBytesPerPixelRGBA;
         if (mColorSpaceConversionBuffer.size() < sizeInRGBA) {
             mColorSpaceConversionBuffer.resize(sizeInRGBA);
         }
@@ -817,9 +555,9 @@ void EvsV4lCamera::forwardFrame(imageBuffer* pV4lBuff, void* pData, int index) {
         void *targetPixels = nullptr;
         GraphicBufferMapper &mapper = GraphicBufferMapper::get();
         status_t result =
-            mapper.lock(bufDesc_1_1.buffer.nativeHandle,
+            mapper.lock(bufDesc_1_0.memHandle,
                         GRALLOC_USAGE_SW_WRITE_OFTEN | GRALLOC_USAGE_SW_READ_NEVER,
-                        android::Rect(pDesc->width, pDesc->height),
+                        android::Rect(bufDesc_1_0.width, bufDesc_1_0.height),
                         (void **)&targetPixels);
 
         // If we failed to lock the pixel buffer, we're about to crash, but log it first
@@ -834,11 +572,11 @@ void EvsV4lCamera::forwardFrame(imageBuffer* pV4lBuff, void* pData, int index) {
 
         // Transfer the video image into the output buffer, making any needed
         // format conversion along the way
-        mFillBufferFromVideo(bufDesc_1_1, (uint8_t *)targetPixels, pData,
+        mFillBufferFromVideo(bufDesc_1_0, (uint8_t *)targetPixels, pData,
                              mColorSpaceConversionBuffer.data(), mStride);
 
         // Unlock the output buffer
-        mapper.unlock(bufDesc_1_1.buffer.nativeHandle);
+        mapper.unlock(bufDesc_1_0.memHandle);
 
         // Give the video frame back to the underlying device for reuse
         // Note that we do this before making the client callback to give the
@@ -850,24 +588,7 @@ void EvsV4lCamera::forwardFrame(imageBuffer* pV4lBuff, void* pData, int index) {
 
         // Issue the (asynchronous in case of MMAP, synchronous in case of USERPTR) callback to the client -- can't be holding the lock
         bool flag = false;
-        if (mStream_1_1 != nullptr) {
-            hidl_vec<BufferDesc_1_1> frames;
-            frames.resize(1);
-            frames[0] = bufDesc_1_1;
-            auto result = mStream_1_1->deliverFrame_1_1(frames);
-            flag = result.isOk();
-        } else {
-            BufferDesc_1_0 bufDesc_1_0 = {
-                pDesc->width,
-                pDesc->height,
-                pDesc->stride,
-                bufDesc_1_1.pixelSize,
-                static_cast<uint32_t>(pDesc->format),
-                static_cast<uint32_t>(pDesc->usage),
-                bufDesc_1_1.bufferId,
-                bufDesc_1_1.buffer.nativeHandle
-            };
-
+        if (mStream != nullptr) {
             auto result = mStream->deliverFrame(bufDesc_1_0);
             flag = result.isOk();
         }
@@ -892,47 +613,6 @@ void EvsV4lCamera::forwardFrame(imageBuffer* pV4lBuff, void* pData, int index) {
 
     // Increse a frame counter
     ++mFrameCounter;
-}
-
-
-bool EvsV4lCamera::convertToV4l2CID(CameraParam id, uint32_t& v4l2cid) {
-    switch (id) {
-        case CameraParam::BRIGHTNESS:
-            v4l2cid = V4L2_CID_BRIGHTNESS;
-            break;
-        case CameraParam::CONTRAST:
-            v4l2cid = V4L2_CID_CONTRAST;
-            break;
-        case CameraParam::AUTO_WHITE_BALANCE:
-            v4l2cid = V4L2_CID_AUTO_WHITE_BALANCE;
-            break;
-        case CameraParam::WHITE_BALANCE_TEMPERATURE:
-            v4l2cid = V4L2_CID_WHITE_BALANCE_TEMPERATURE;
-            break;
-        case CameraParam::SHARPNESS:
-            v4l2cid = V4L2_CID_SHARPNESS;
-            break;
-        case CameraParam::AUTO_EXPOSURE:
-            v4l2cid = V4L2_CID_EXPOSURE_AUTO;
-            break;
-        case CameraParam::ABSOLUTE_EXPOSURE:
-            v4l2cid = V4L2_CID_EXPOSURE_ABSOLUTE;
-            break;
-        case CameraParam::AUTO_FOCUS:
-            v4l2cid = V4L2_CID_FOCUS_AUTO;
-            break;
-        case CameraParam::ABSOLUTE_FOCUS:
-            v4l2cid = V4L2_CID_FOCUS_ABSOLUTE;
-            break;
-        case CameraParam::ABSOLUTE_ZOOM:
-            v4l2cid = V4L2_CID_ZOOM_ABSOLUTE;
-            break;
-        default:
-            LOG(ERROR) << "Camera parameter " << static_cast<unsigned>(id) << " is unknown.";
-            return false;
-    }
-
-    return mCameraControls.find(v4l2cid) != mCameraControls.end();
 }
 
 

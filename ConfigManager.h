@@ -24,8 +24,9 @@
 #include <tinyxml2.h>
 
 #include <system/camera_metadata.h>
-#include <android/hardware/automotive/evs/1.1/types.h>
+#include <android/hardware/automotive/evs/1.0/types.h>
 #include <android-base/logging.h>
+#include <android/hardware/camera/device/3.2/ICameraDevice.h>
 
 #include "ConfigManagerUtil.h"
 
@@ -34,7 +35,6 @@ using namespace tinyxml2;
 
 using ::android::hardware::hidl_vec;
 using ::android::hardware::camera::device::V3_2::Stream;
-using ::android::hardware::automotive::evs::V1_1::CameraParam;
 
 /*
  * Plese note that this is different from what is defined in
@@ -73,12 +73,6 @@ public:
             return characteristics != nullptr;
         }
 
-        /*
-         * List of supported controls that the primary client can program.
-         * Paraemters are stored with its valid range
-         */
-        unordered_map<CameraParam,
-                      tuple<int32_t, int32_t, int32_t>> controls;
 
         /*
          * List of supported output stream configurations; each array stores

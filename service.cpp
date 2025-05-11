@@ -24,7 +24,6 @@
 
 #include "ServiceNames.h"
 #include "EvsEnumerator.h"
-#include "EvsGlDisplay.h"
 
 
 // libhidl:
@@ -32,24 +31,16 @@ using android::hardware::configureRpcThreadpool;
 using android::hardware::joinRpcThreadpool;
 
 // Generated HIDL files
-using android::hardware::automotive::evs::V1_1::IEvsEnumerator;
-using android::hardware::automotive::evs::V1_1::IEvsDisplay;
-using android::frameworks::automotive::display::V1_0::IAutomotiveDisplayProxyService;
+using android::hardware::automotive::evs::V1_0::IEvsEnumerator;
+using android::hardware::automotive::evs::V1_0::IEvsDisplay;
 
 // The namespace in which all our implementation code lives
-using namespace android::hardware::automotive::evs::V1_1::implementation;
+using namespace android::hardware::automotive::evs::V1_0::implementation;
 using namespace android;
 
 
 int main() {
     LOG(INFO) << "EVS Hardware Enumerator service is starting";
-
-    android::sp<IAutomotiveDisplayProxyService> carWindowService =
-        IAutomotiveDisplayProxyService::getService("default");
-    if (carWindowService == nullptr) {
-        LOG(ERROR) << "Cannot use AutomotiveDisplayProxyService.  Exiting.";
-        return 1;
-    }
 
 #ifdef EVS_DEBUG
     SetMinimumLogSeverity(android::base::DEBUG);
@@ -59,7 +50,7 @@ int main() {
     std::atomic<bool> running { true };
     std::thread ueventHandler(EvsEnumerator::EvsUeventThread, std::ref(running));
 
-    android::sp<IEvsEnumerator> service = new EvsEnumerator(carWindowService);
+    android::sp<IEvsEnumerator> service = new EvsEnumerator();
 
     configureRpcThreadpool(1, true /* callerWillJoin */);
 

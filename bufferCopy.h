@@ -18,14 +18,14 @@
 #define ANDROID_HARDWARE_AUTOMOTIVE_EVS_V1_1_BUFFERCOPY_H
 
 #include <android/hardware_buffer.h>
-#include <android/hardware/automotive/evs/1.1/types.h>
+#include <android/hardware/automotive/evs/1.0/types.h>
 
 
 namespace android {
 namespace hardware {
 namespace automotive {
 namespace evs {
-namespace V1_1 {
+namespace V1_0 {
 namespace implementation {
 
 

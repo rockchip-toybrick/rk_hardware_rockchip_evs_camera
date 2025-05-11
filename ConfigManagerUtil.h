@@ -19,19 +19,13 @@
 #include <utility>
 #include <string>
 #include <system/camera_metadata.h>
-#include <android/hardware/automotive/evs/1.1/types.h>
+#include <android/hardware/automotive/evs/1.0/types.h>
 
 using namespace std;
-using ::android::hardware::automotive::evs::V1_1::CameraParam;
 
 
 class ConfigManagerUtil {
 public:
-    /**
-     * Convert a given string into V4L2_CID_*
-     */
-    static bool convertToEvsCameraParam(const string &id,
-                                        CameraParam &camParam);
     /**
      * Convert a given string into android.hardware.graphics.common.PixelFormat
      */
