@@ -71,8 +71,8 @@ cc_binary {
     ],
 
     required: [
-        "evs_configuration.dtd",
-        "evs_configuration.xml",
+        "evs_cam_configuration.dtd",
+        "evs_cam_configuration.xml",
     ],
 
     include_dirs: [
@@ -92,34 +92,15 @@ cc_binary {
     ],
 }
 
-cc_library{
-    name : "libevsconfigmanager",
-    vendor : true,
-    srcs : [
-        "ConfigManager.cpp",
-        "ConfigManagerUtil.cpp",
-    ],
-    shared_libs : [
-        "android.hardware.automotive.evs@1.0",
-        "android.hardware.camera.device@3.2",
-        "libbase",
-        "libcamera_metadata",
-        "libcutils",
-        "libhardware",
-        "libtinyxml2",
-        "libutils",
-    ],
-}
-
 prebuilt_etc {
-    name: "evs_configuration.dtd",
+    name: "evs_cam_configuration.dtd",
     soc_specific: true,
     src: "resources/evs_configuration.dtd",
     sub_dir: "automotive/evs",
 }
 
 prebuilt_etc {
-    name: "evs_configuration.xml",
+    name: "evs_cam_configuration.xml",
     soc_specific: true,
     src: "resources/evs_configuration_default.xml",
     sub_dir: "automotive/evs",
