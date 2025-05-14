@@ -1,6 +1,6 @@
-service evs_camera_servic /vendor/bin/android.hardware.automotive.evs@1.0-camera
+service evs_camera_service /vendor/bin/android.hardware.automotive.evs@1.0-camera
     class hal
     priority -20
-    user graphics
+    user media
     group automotive_evs camera
     disabled # will not automatically start with its class; must be explictly started.

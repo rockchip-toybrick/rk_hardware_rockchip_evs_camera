@@ -31,7 +31,7 @@
     <!-- camera device information -->
     <camera>
         <!-- vivid emulated video devices -->
-        <device id='/dev/video0' position='rear'>
+        <device id='/dev/video42' position='dvr'>
             <caps>
                 <!-- list of supported controls -->
                 <supported_controls>
@@ -39,13 +39,13 @@
 
                 <!-- list of supported stream configurations -->
                 <!-- vivid webcam input support below three resolutions -->
-                <stream id='0' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
+                <stream id='2' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
             </caps>
 
             <!-- list of parameters -->
             <characteristics/>
         </device>
-        <device id='/dev/video1' position='left'>
+        <device id='/dev/video41' position='avm'>
             <caps>
                 <!-- list of supported controls -->
                 <supported_controls>
@@ -53,13 +53,13 @@
 
                 <!-- list of supported stream configurations -->
                 <!-- vivid webcam input support below three resolutions -->
-                <stream id='0' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
+                <stream id='3' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
             </caps>
 
             <!-- list of parameters -->
             <characteristics/>
         </device>
-        <device id='/dev/video2' position='right'>
+        <device id='/dev/video40' position='apa'>
             <caps>
                 <!-- list of supported controls -->
                 <supported_controls>
@@ -67,35 +67,11 @@
 
                 <!-- list of supported stream configurations -->
                 <!-- vivid webcam input support below three resolutions -->
-                <stream id='0' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
-            </caps>
-
-            <!-- list of parameters -->
-            <characteristics/>
-        </device>
-        <device id='/dev/video3' position='front'>
-            <caps>
-                <!-- list of supported controls -->
-                <supported_controls>
-                </supported_controls>
-
-                <!-- list of supported stream configurations -->
-                <!-- vivid webcam input support below three resolutions -->
-                <stream id='0' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
+                <stream id='4' width='1920' height='1080' format='YCRCB_420_SP' framerate='30'/>
             </caps>
 
             <!-- list of parameters -->
             <characteristics/>
         </device>
     </camera>
-
-    <!-- display device starts -->
-    <display>
-        <device id='display0' position='driver'>
-            <caps>
-                <!-- list of supported inpu stream configurations -->
-                <stream id='0' width='1920' height='720' format='RGBA_8888' framerate='60'/>
-            </caps>
-        </device>
-    </display>
 </configuration>

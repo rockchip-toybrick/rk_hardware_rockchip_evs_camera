@@ -27,9 +27,9 @@
 using ::android::hardware::camera::device::V3_2::StreamRotation;
 
 const char* ConfigManager::CONFIG_DEFAULT_PATH =
-        "/vendor/etc/automotive/evs/evs_configuration.xml";
+        "/vendor/etc/automotive/evs/evs_cam_configuration.xml";
 const char* ConfigManager::CONFIG_OVERRIDE_PATH =
-        "/vendor/etc/automotive/evs/evs_configuration_override.xml";
+        "/vendor/etc/automotive/evs/evs_cam_configuration_override.xml";
 
 ConfigManager::~ConfigManager() {
     /* Nothing to do */
@@ -435,6 +435,7 @@ void ConfigManager::readDisplayInfo(const XMLElement * const aDisplayElem) {
     while (curDev != nullptr) {
         const char *id = curDev->FindAttribute("id")->Value();
         //const char *pos = curDev->FirstAttribute("position")->Value();
+        //const char *path = curDev->FirstAttribute("path")->Value();
 
         unique_ptr<DisplayInfo> dpy(new DisplayInfo());
         if (dpy == nullptr) {

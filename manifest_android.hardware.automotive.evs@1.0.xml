@@ -17,10 +17,10 @@
     <hal format="hidl">
         <name>android.hardware.automotive.evs</name>
         <transport>hwbinder</transport>
-        <version>1.1</version>
+        <version>1.0</version>
         <interface>
             <name>IEvsEnumerator</name>
-            <instance>hw/1</instance>
+            <instance>default</instance>
         </interface>
     </hal>
 </manifest>
